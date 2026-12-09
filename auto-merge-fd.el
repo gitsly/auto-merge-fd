@@ -112,16 +112,21 @@ Return (EXIT . TEXT) where EXIT is the `git merge-file' exit code."
             (cons exit (buffer-string))))
       (mapc #'delete-file files))))
 
+(declare-function replace-region-contents "subr-x")
+
 (defun auto-merge-fd--apply (text)
   "Replace the current buffer contents with TEXT, preserving point."
-  (let ((source (generate-new-buffer " *auto-merge-fd*" t)))
-    (unwind-protect
-        (progn
-          (with-current-buffer source (insert text))
-          (save-restriction
-            (widen)
-            (replace-buffer-contents source)))
-      (kill-buffer source))))
+  (save-restriction
+    (widen)
+    (if (>= emacs-major-version 31)
+        (replace-region-contents (point-min) (point-max) text)
+      (let ((source (generate-new-buffer " *auto-merge-fd*" t)))
+        (unwind-protect
+            (progn
+              (with-current-buffer source (insert text))
+              ;; Obsolete since Emacs 31, which takes the branch above.
+              (with-no-warnings (replace-buffer-contents source)))
+          (kill-buffer source))))))
 
 (defun auto-merge-fd--needs-merge-p (buffer)
   "Non-nil if BUFFER is modified and its file has changed on disk."
